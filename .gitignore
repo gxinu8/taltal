@@ -1,0 +1,12 @@
+# 비밀번호·토큰 (절대 올리지 않기)
+firmware/taltal/secrets.h
+
+# 빌드 결과
+build/
+*.bin
+*.elf
+.pio/
+
+# 운영체제·편집기
+.DS_Store
+Thumbs.db
