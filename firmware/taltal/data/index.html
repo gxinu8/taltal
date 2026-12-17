@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#53CDBB">
+  <meta name="theme-color" content="#081F3C">
   <meta name="description" content="깨끗하고 똑똑하게, 세탁 전 금속을 찾아내다.">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="탈탈">
@@ -17,11 +17,7 @@
 
 <header class="topbar">
   <div class="brand">
-    <img src="icon-192.png" alt="" class="brand-icon">
-    <div>
-      <div class="brand-name">탈탈</div>
-      <div class="brand-sub">TALTAL · Laundry Metal Detector</div>
-    </div>
+    <img src="logo.png" alt="TALTAL 탈탈" class="logo">
   </div>
   <div id="conn" class="conn">연결 중…</div>
 </header>
@@ -93,24 +89,29 @@
 
   <!-- ===================== 설정 ===================== -->
   <section id="tab-settings" class="tab hidden">
-    <div class="section-title">기기</div>
+    <div class="section-title">기기 상태</div>
+    <div class="card" id="setConn"></div>
+
+    <div class="section-title">무게 맞추기</div>
     <div class="card">
-      <div class="field">
-        <label>연결</label>
-        <div id="setConn" class="muted"></div>
+      <div class="guide">처음 한 번만 하면 돼요. 무게가 이상하게 나올 때 다시 해 주세요.</div>
+      <div class="step">
+        <div class="step-num">1</div>
+        <div class="step-body">
+          <div class="step-title">바구니를 비우고 0으로 맞추기</div>
+          <div class="step-desc">빈 바구니의 무게를 0g으로 맞춰요.</div>
+          <button id="btnTare" class="btn btn-line">0으로 맞추기</button>
+        </div>
       </div>
-      <div class="field">
-        <label>무게 0점 맞추기</label>
-        <div class="muted small">바구니를 비운 상태에서 눌러 주세요.</div>
-        <button id="btnTare" class="btn btn-ghost btn-small">지금 무게를 0으로</button>
-      </div>
-      <div class="field">
-        <label>무게 보정</label>
-        <div class="muted small">① 0점을 맞추고 ② 무게를 아는 물건을 바구니에 올린 뒤 ③ 그 무게를 적고 보정하기를 눌러 주세요.</div>
-        <div class="row">
-          <input id="calGrams" type="number" min="50" max="5000" placeholder="예: 500" class="grow">
-          <span class="muted">g</span>
-          <button id="btnCal" class="btn btn-main btn-small">보정하기</button>
+      <div class="step">
+        <div class="step-num">2</div>
+        <div class="step-body">
+          <div class="step-title">무게를 아는 물건 올리고 보정하기</div>
+          <div class="step-desc">예: 500ml 생수 1병을 올리고 500을 적어요.</div>
+          <div class="cal-row">
+            <label class="input-g"><input id="calGrams" type="number" min="50" max="5000" placeholder="500"><span>g</span></label>
+            <button id="btnCal" class="btn btn-main">보정하기</button>
+          </div>
         </div>
       </div>
     </div>
@@ -125,11 +126,11 @@
       <div class="field">
         <div class="row between"><label for="sJump">미확인 판정 무게</label><span class="value-pill" id="vJump"></span></div>
         <div class="muted small">경고 뒤 확인 없이 바구니 무게가 이만큼 늘면 '미확인'으로 봐요.</div>
-        <div class="row"><input id="sJump" type="range" min="100" max="1000" step="50"></div>
+        <div class="row"><input id="sJump" type="range" min="50" max="500" step="50"></div>
       </div>
       <div class="field">
         <div class="row between"><label for="sFull">빨래할 때 알림 기준</label><span class="value-pill" id="vFull"></span></div>
-        <div class="row"><input id="sFull" type="range" min="1000" max="5000" step="500"></div>
+        <div class="row"><input id="sFull" type="range" min="200" max="1000" step="50"></div>
       </div>
       <div class="field">
         <label for="sCourse">기본 세탁 코스</label>
@@ -208,7 +209,7 @@
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
     <div class="row between">
       <span id="sheetLabel" class="badge b-open">경고</span>
-      <button id="sheetClose" class="sheet-close" aria-label="닫기">✕</button>
+      <button id="sheetClose" class="sheet-close">닫기</button>
     </div>
     <div id="sheetPants" class="pants"></div>
     <div>

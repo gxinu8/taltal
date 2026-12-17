@@ -85,14 +85,14 @@ class DemoDevice {
     this.weightAtWarn = 0;
     this.alertByEmpty = false;
     this.pendingSide = 0;
-    this.weight = 1200;
+    this.weight = 250;
     this.events = [];
     this.washes = [];
     this.nextId = 1;
     this.wash = null;
     this.bootAt = Date.now();
     this.settings = {
-      metalHoldMs: 300, weightJumpG: 200, fullG: 3000, courseMin: 60, muted: false,
+      metalHoldMs: 300, weightJumpG: 100, fullG: 700, courseMin: 60, muted: false,
       nWarn: true, nUnconf: true, nFull: true, nWash: true, quietFrom: -1, quietTo: -1,
       calFactor: 420.0, telegram: false, hx: true, mode: 'demo',
       address: location.protocol === 'file:' ? '체험 모드 (파일로 열림)' : location.origin + location.pathname,
@@ -154,7 +154,7 @@ class DemoDevice {
         this.go('passed');
       }
     } else if (this.state === 'passed' && el >= 2000) {
-      this.weight += 450;                 // 통과한 옷이 투입구로 들어감
+      this.weight += 150;                 // 통과한 옷이 투입구로 들어감
       this.go('idle');
     } else if (this.state === 'warning' && el >= 30000) {
       const e = this.find(this.warnId);
@@ -184,14 +184,14 @@ class DemoDevice {
       const e = this.find(this.warnId);
       if (e) e.status = 3;
       this.counts.unconfirmed++;
-      this.weight += 500;
+      this.weight += 150;
       this.warnId = 0;
       this.alertByEmpty = false;
       this.go('alert');
       return null;
     }
     if (action === 'empty') {
-      if (this.weight < 500) return '바구니에 빨래가 더 쌓여야 해요 (500g 이상)';
+      if (this.weight < 300) return '바구니에 빨래가 더 쌓여야 해요 (300g 이상)';
       if (!this.wash) this.startWash(this.settings.courseMin, this.weight);
       this.weight = 0;
       if (this.openUnc() > 0 && this.state !== 'warning') { this.alertByEmpty = true; this.go('alert'); }
@@ -321,6 +321,17 @@ let lastSig = '';
 // =====================================================================
 //  4. 그리기
 // =====================================================================
+function pantsMark(L, R, color, size = 108) {
+  const dot = (x, on) => on
+    ? `<circle cx="${x}" cy="46" r="24" fill="none" stroke="${color}" stroke-width="2" opacity=".45"/><circle cx="${x}" cy="46" r="15" fill="${color}"/>`
+    : '';
+  return `<svg class="pants-mark" width="${size}" height="${Math.round(size * 1.1)}" viewBox="0 0 160 176" aria-hidden="true">
+    <path d="M28 14h104l12 152h-50l-14-98-14 98H16z" fill="#F9F2E5"/>
+    <path d="M28 14h104v14H28z" fill="#E7DDCB"/>
+    <path d="M36 28q4 26 32 30M124 28q-4 26-32 30" stroke="#A8BCD2" stroke-width="3" fill="none" stroke-linecap="round"/>
+    ${dot(52, L)}${dot(108, R)}</svg>`;
+}
+
 function renderStatus() {
   if (!S) return;
   const st = S.state;
@@ -338,33 +349,42 @@ function renderStatus() {
       break;
     default: title = st;
   }
-  let pockets = '';
-  if (st === 'warning' || st === 'passed' || (st === 'alert' && !S.alertByEmpty)) {
-    pockets = `<div class="pockets">
-      <div class="pocket ${S.foundL ? 'hit' : ''}"><span class="dot"></span>왼쪽 ${S.foundL ? '금속 있음' : '깨끗함'}</div>
-      <div class="pocket ${S.foundR ? 'hit' : ''}"><span class="dot"></span>오른쪽 ${S.foundR ? '금속 있음' : '깨끗함'}</div>
-    </div>`;
-  }
-  const more = (st === 'warning' || st === 'alert')
-    ? '<button class="btn btn-sub btn-small" data-action="open-sheet" style="align-self:flex-start">자세히 보기</button>' : '';
   const card = $('statusCard');
   card.className = 'status-card st-' + st;
-  setHTML(card, `
-    <div class="status-top">
-      <div class="status-icon">${ICON[st] || ICON.idle}</div>
-      <div><div class="status-label">${esc(S.stateKo || STATE_KO[st] || st)}</div>
-      <div class="status-title">${esc(title)}</div></div>
-    </div>
-    <div class="status-sub">${esc(sub)}</div>
-    ${pockets}${more}`);
+  const label = esc(S.stateKo || STATE_KO[st] || st);
+  if (st === 'warning' || st === 'alert') {
+    // B안: 바지 그림이 먼저 — 문제 있는 주머니를 색으로 표시
+    const color = st === 'warning' ? '#F3D277' : '#F28B82';
+    const known = S.foundL || S.foundR;
+    let msg;
+    if (st === 'warning') msg = `${side} 주머니에 금속이 있어요. 꺼낸 뒤 '꺼냈어요'를 눌러 주세요.`;
+    else if (known) msg = `${side} 주머니에 금속이 남아 있어요. 바구니에서 꺼내 확인해 주세요.`;
+    else msg = '바구니에서 꺼내 주머니를 확인해 주세요.';
+    const btn = st === 'warning'
+      ? '<button class="btn btn-main" data-action="confirm">꺼냈어요</button>'
+      : '<button class="btn btn-main" data-action="resolveall">꺼내서 확인했어요</button>';
+    setHTML(card, `
+      <div class="st-visual">
+        ${pantsMark(S.foundL, S.foundR, color)}
+        <div><div class="status-label">${label}</div><div class="status-title">${esc(title)}</div></div>
+      </div>
+      <div class="status-sub">${esc(msg)}</div>
+      <div class="st-actions">${btn}<button class="more-link" data-action="open-sheet">자세히 <span aria-hidden="true">›</span></button></div>`);
+  } else {
+    setHTML(card, `
+      <div class="status-label">${label}</div>
+      <div class="status-title">${esc(title)}</div>
+      <div class="status-sub">${esc(sub)}</div>`);
+  }
 
   // 미확인 배너
   const banner = $('banner');
   if (S.unconfirmed > 0) {
     banner.classList.remove('hidden');
-    setHTML(banner, `<span class="icon">${ICON.alert}</span>
-      <div class="grow"><b>확인 안 된 옷 ${S.unconfirmed}벌</b><div class="small">세탁기에 넣기 전에 주머니를 확인해 주세요.</div></div>
-      <button class="btn btn-sub btn-small" data-action="resolveall">확인했어요</button>`);
+    setHTML(banner, `<div class="b-label">세탁 전에</div>
+      <div class="b-head">확인 안 된 옷 <em>${S.unconfirmed}벌</em></div>
+      <div class="b-sub">세탁기에 넣기 전에 주머니를 확인해 주세요.</div>
+      ${st === 'alert' ? '' : '<button class="btn btn-main" data-action="resolveall">확인했어요</button>'}`);
   } else {
     banner.classList.add('hidden');
   }
@@ -382,7 +402,7 @@ function renderStatus() {
 
   // 빨래량 게이지
   const w = Math.max(0, S.weight || 0);
-  const full = S.fullG || 3000;
+  const full = S.fullG || 700;
   const pct = Math.min(100, (w / full) * 100);
   $('gaugeKg').textContent = (w / 1000).toFixed(1);
   $('gaugeMax').textContent = ` / ${(full / 1000).toFixed(1)}kg`;
@@ -444,8 +464,8 @@ function renderLog() {
     : '기록에서 나온 물건을 고르면 여기에 1위가 나와요.';
   setHTML($('weekCard'), `<h3>${weekly ? '이번 주' : '지금까지'}</h3>
     <div class="week">
-      <div class="stat"><div class="num">${evs.length}</div><div class="lbl">금속 발견</div></div>
-      <div class="stat"><div class="num">${saved}</div><div class="lbl">세탁기를 지킨 횟수</div></div>
+      <div class="stat warn"><div class="num">${evs.length}</div><div class="lbl">금속 발견</div></div>
+      <div class="stat pass"><div class="num">${saved}</div><div class="lbl">세탁기를 지킨 횟수</div></div>
     </div>
     <div class="muted small" style="margin-top:10px">${topText}</div>`);
 
@@ -456,7 +476,7 @@ function renderLog() {
     return true;
   });
   if (!show.length) {
-    setHTML($('eventList'), `<div class="card empty">${filter === 'all' ? '아직 기록이 없어요.<br>금속이 감지되면 여기에 쌓여요.' : '해당하는 기록이 없어요.'}</div>`);
+    setHTML($('eventList'), `<div class="empty">${filter === 'all' ? '아직 기록이 없어요.<br>금속이 감지되면 여기에 쌓여요.' : '해당하는 기록이 없어요.'}</div>`);
     return;
   }
   const liveWarn = S && S.state === 'warning' ? S.warnId : 0;
@@ -472,10 +492,10 @@ function renderLog() {
       actions = `<div class="btn-row"><button class="btn btn-main btn-small" data-action="resolve" data-id="${e.id}">해결했어요</button>
         <button class="btn btn-ghost btn-small" data-action="falsealarm" data-id="${e.id}">금속 아니었어요</button></div>`;
     }
-    return `<div class="card event">
+    const urgent = e.status === 0 || e.status === 3 || e.status === 5;
+    return `<div class="event${urgent ? (e.status === 3 ? ' urgent u-alert' : ' urgent u-warn') : ''}">
       <div class="event-head">
-        <div class="side-icon">${sideShort(e.side)}</div>
-        <div class="grow"><div style="font-weight:700">${sideFromBits(e.side)} 주머니</div>
+        <div class="grow"><div class="event-title">${sideFromBits(e.side)} 주머니</div>
           <div class="muted small">${esc(timeLabel(e.t, e.up, e.b))}</div></div>
         <span class="badge ${st.cls}">${st.name}</span>
       </div>
@@ -489,13 +509,15 @@ function renderWash() {
   if (!S) return;
   const unc = S.unconfirmed || 0;
   const check = $('checkCard');
-  check.className = 'card check-card ' + (unc ? 'check-bad' : 'check-ok');
+  check.className = 'banner check-block';
   setHTML(check, unc
-    ? `<div class="status-icon">${ICON.alert}</div><div class="grow"><b>확인할 옷이 ${unc}벌 있어요</b>
-       <div class="muted small">세탁기에 넣기 전에 주머니를 확인해 주세요.</div></div>
-       <button class="btn btn-sub btn-small" data-action="resolveall">확인했어요</button>`
-    : `<div class="status-icon">${ICON.passed}</div><div class="grow"><b>안심 세탁 OK</b>
-       <div class="muted small">확인 안 된 옷이 없어요.</div></div>`);
+    ? `<div class="b-label">세탁 전에</div>
+       <div class="b-head">확인 안 된 옷 <em>${unc}벌</em></div>
+       <div class="b-sub">세탁기에 넣기 전에 주머니를 확인해 주세요.</div>
+       <button class="btn btn-main" data-action="resolveall">확인했어요</button>`
+    : `<div class="b-label">세탁 전에</div>
+       <div class="b-head">안심 세탁 <em class="ok">OK</em></div>
+       <div class="b-sub">확인 안 된 옷이 없어요.</div>`);
 
   const ws = S.wash || { running: false };
   const def = (ST && ST.courseMin) || ws.course || 60;
@@ -509,10 +531,10 @@ function renderWash() {
     const C = 2 * Math.PI * 44;
     const remainMin = Math.ceil(ws.remain / 60);
     setHTML($('washCard'), `
-      <div class="row between"><h3>세탁 중</h3><span class="value-pill">${esc(courseName(ws.course))} ${ws.course}분</span></div>
+      <div class="row between"><h3>세탁 중</h3><span class="meta">${esc(courseName(ws.course))} ${ws.course}분</span></div>
       <div class="ring-wrap">
-        <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" stroke="#E3F6F2" stroke-width="10" fill="none"/>
-        <circle cx="50" cy="50" r="44" stroke="#53CDBB" stroke-width="10" fill="none" stroke-linecap="round"
+        <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" stroke="#1E3756" stroke-width="6" fill="none"/>
+        <circle cx="50" cy="50" r="44" stroke="#F3D277" stroke-width="6" fill="none" stroke-linecap="round"
           stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C * (1 - p)).toFixed(1)}"/></svg>
         <div class="ring-center"><div class="big-num">${remainMin}<small>분</small></div><div class="muted small">남았어요</div></div>
       </div>
@@ -533,7 +555,7 @@ function renderWash() {
         const state = w.done === 0 ? '<span class="badge b-open">진행 중</span>'
           : w.done === 1 ? '<span class="badge b-ok">끝남</span>' : '<span class="badge b-false">중지</span>';
         const unc = w.unc > 0 ? ` · <span style="color:#B4262B">미확인 ${w.unc}</span>` : '';
-        return `<div class="wash-item"><div><div style="font-weight:700">${esc(timeLabel(w.t, w.up, w.b))}</div>
+        return `<div class="wash-item"><div><div>${esc(timeLabel(w.t, w.up, w.b))}</div>
           <div class="muted small">${esc(courseName(w.course))} ${w.course}분 · ${(w.g / 1000).toFixed(1)}kg${unc}</div></div>${state}</div>`;
       }).join('')
     : '<div class="empty">아직 세탁 기록이 없어요.</div>';
@@ -553,12 +575,20 @@ function renderSettings() {
   $('sMuted').checked = S ? !!S.muted : !!ST.muted;
   updatePills();
 
-  let conn;
-  if (ST.mode === 'sta') conn = `휴대폰 핫스팟에 연결됨 (인터넷 사용 가능)`;
-  else if (ST.mode === 'ap') conn = `ESP32가 만든 Wi-Fi 'TALTAL'에 연결됨 (인터넷 없음)`;
-  else conn = '체험 모드 · ESP32 없이 가짜 데이터로 움직이는 중';
-  setHTML($('setConn'), `${esc(conn)}<br>로드셀: ${ST.hx ? '연결됨' : '<span style="color:#B4262B">연결 안 됨</span>'}
-    ${ST.calFactor ? ` · 보정값 ${Number(ST.calFactor).toFixed(1)}` : ''}`);
+  let connV, connCls, connSub;
+  if (ST.mode === 'sta') { connV = '연결됨'; connCls = 'ok'; connSub = '휴대폰 핫스팟으로 연결됐어요.'; }
+  else if (ST.mode === 'ap') { connV = '연결됨'; connCls = 'ok'; connSub = "인터넷 없이 탈탈 Wi-Fi('TALTAL')에 바로 연결됐어요."; }
+  else { connV = '체험 모드'; connCls = 'gray'; connSub = '실제 기기 없이 연습용 데이터로 보여 주고 있어요.'; }
+  const calDone = !!ST.calFactor;
+  setHTML($('setConn'), `
+    <div class="kv"><span>기기 연결</span><b class="${connCls}">${connV}</b></div>
+    <div class="kv-sub">${esc(connSub)}</div>
+    <div class="kv"><span>금속 센서</span><b class="gray">초음파로 대신 (MVP)</b></div>
+    <div class="kv-sub">센서 위 6cm 안에 물체가 오면 금속으로 가정해요. 실제 제품에서는 유도형 금속 센서가 들어가요.</div>
+    <div class="kv"><span>무게 센서</span><b class="${ST.hx ? 'ok' : 'bad'}">${ST.hx ? '정상' : '연결 안 됨'}</b></div>
+    ${ST.hx ? '' : '<div class="kv-sub">무게 센서 선이 빠졌는지 확인해 주세요.</div>'}
+    <div class="kv"><span>무게 맞추기</span><b class="${calDone ? 'ok' : 'warn'}">${calDone ? '완료' : '아직 안 했어요'}</b></div>
+    ${calDone ? '' : '<div class="kv-sub">아래 무게 맞추기를 한 번 해 주세요.</div>'}`);
   $('tgNote').textContent = ST.telegram
     ? '휴대폰 잠금 화면 알림(텔레그램)이 켜져 있어요. 아래에서 받을 알림을 고르세요.'
     : '잠금 화면 알림을 받으려면 secrets.h에서 텔레그램을 켜 주세요. 꺼져 있어도 이 앱 화면에는 모두 표시돼요.';
@@ -575,8 +605,8 @@ function updatePills() {
 function pantsSVG(l, r, color) {
   const fill = (on) => (on ? color : '#DCE4E1');
   return `<svg viewBox="0 0 160 170" fill="none" aria-hidden="true">
-    <path d="M30 10h100l12 150h-48l-14-95-14 95H18z" fill="#F4F8F6" stroke="#193B50" stroke-width="3" stroke-linejoin="round"/>
-    <path d="M38 12q4 26 30 30M122 12q-4 26-30 30" stroke="#193B50" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M30 10h100l12 150h-48l-14-95-14 95H18z" fill="#F9F2E5" stroke="#F9F2E5" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M38 12q4 26 30 30M122 12q-4 26-30 30" stroke="#A8BCD2" stroke-width="2.5" stroke-linecap="round"/>
     <circle cx="52" cy="34" r="11" fill="${fill(l)}"/>
     <circle cx="108" cy="34" r="11" fill="${fill(r)}"/>
   </svg>`;
@@ -589,6 +619,13 @@ function sheetKeyFor(s) {
   return '';
 }
 
+function sheetPockets(s, cls) {
+  return `<div class="pockets ${cls}">
+    <div class="pocket ${s.foundL ? 'hit' : ''}"><span class="k">왼쪽 주머니</span><b>${s.foundL ? '금속 있음' : '깨끗함'}</b></div>
+    <div class="pocket ${s.foundR ? 'hit' : ''}"><span class="k">오른쪽 주머니</span><b>${s.foundR ? '금속 있음' : '깨끗함'}</b></div>
+  </div>`;
+}
+
 function renderSheet() {
   const s = S;
   const isWarn = s.state === 'warning';
@@ -596,18 +633,18 @@ function renderSheet() {
   label.className = 'badge ' + (isWarn ? 'b-open' : 'b-unc');
   label.textContent = isWarn ? '경고' : '미확인';
   const showSides = isWarn || !s.alertByEmpty;
-  setHTML($('sheetPants'), pantsSVG(showSides && s.foundL, showSides && s.foundR, isWarn ? '#F59E0B' : '#E5484D'));
+  setHTML($('sheetPants'), pantsMark(showSides && s.foundL, showSides && s.foundR, isWarn ? '#F3D277' : '#F28B82', 132));
   if (isWarn) {
     $('sheetTitle').textContent = `${sideKo(s.foundL, s.foundR)} 주머니에 뭔가 있어요`;
     $('sheetSub').textContent = "주머니에서 꺼낸 뒤 '꺼냈어요'를 눌러 주세요. 기기의 확인 버튼을 눌러도 돼요.";
-    setHTML($('sheetActions'), `
+    setHTML($('sheetActions'), `${sheetPockets(s, 'pw')}
       <button class="btn btn-main btn-block" data-action="confirm">꺼냈어요</button>
       <button class="btn btn-ghost btn-block" data-action="falsealarm" data-id="0">괜찮아요 · 지퍼나 단추였어요</button>`);
   } else {
     $('sheetTitle').textContent = s.alertByEmpty ? '세탁 전에 확인할 옷이 있어요' : '확인하지 않은 옷이 바구니에 들어갔어요';
     $('sheetSub').textContent = `확인 안 된 옷 ${s.unconfirmed}벌 · 바구니에서 꺼내 주머니를 확인해 주세요.`;
-    setHTML($('sheetActions'), `
-      <button class="btn btn-main btn-block" data-action="resolveall">확인했어요</button>
+    setHTML($('sheetActions'), `${s.alertByEmpty ? '' : sheetPockets(s, 'pa')}
+      <button class="btn btn-main btn-block" data-action="resolveall">꺼내서 확인했어요</button>
       <button class="btn btn-ghost btn-block" data-action="go" data-tab="log">기록 보기</button>`);
   }
 }
@@ -702,7 +739,8 @@ function goTab(name) {
   currentTab = name;
   ['home', 'log', 'wash', 'settings'].forEach((t) => $('tab-' + t).classList.toggle('hidden', t !== name));
   document.querySelectorAll('#tabbar button').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
-  if (location.hash !== '#' + name) history.replaceState(null, '', '#' + name);
+  const h = '#' + (name === 'settings' ? 'setup' : name);   // '#settings'는 claude.ai가 쓰는 이름이라 피함
+  if (location.hash !== h) history.replaceState(null, '', h);
   window.scrollTo(0, 0);
   if (name === 'log') { renderLog(); pollHistory(); }
   if (name === 'wash') { renderWash(); pollHistory(); }
@@ -736,11 +774,22 @@ function handleAction(el) {
     }
     case 'wash-start': run(api.wash('start', { course: chosenCourse || 60 })); break;
     case 'wash-stop':
-      if (confirm('세탁 기록을 멈출까요?')) run(api.wash('stop'));
+      if (ask('세탁 기록을 멈출까요?')) run(api.wash('stop'));
       break;
     case 'go': closeSheet(false); goTab(el.dataset.tab); break;
     default: break;
   }
+}
+
+function tabFromHash() {
+  const k = (location.hash || '#home').slice(1);
+  return k === 'setup' ? 'settings' : k;
+}
+
+// 확인 창: 체험 모드(미리보기 화면 등 확인 창이 막힌 곳)에서는 묻지 않고 진행
+function ask(msg) {
+  if (isDemo) return true;
+  try { return window.confirm(msg); } catch (e) { return true; }
 }
 
 function copyText(text) {
@@ -768,7 +817,7 @@ function saveSoon(obj) {
 function bindUI() {
   // 탭
   document.querySelectorAll('#tabbar button').forEach((b) => b.addEventListener('click', () => goTab(b.dataset.tab)));
-  window.addEventListener('hashchange', () => goTab(location.hash.slice(1)));
+  window.addEventListener('hashchange', () => goTab(tabFromHash()));
 
   // 화면 안의 동적 버튼 (data-action)
   document.addEventListener('click', (ev) => {
@@ -823,7 +872,7 @@ function bindUI() {
     copyText($('shareAddr').textContent).then(() => toast('주소를 복사했어요'), () => toast('복사하지 못했어요'));
   });
   $('btnReset').addEventListener('click', () => {
-    if (confirm('감지 기록, 세탁 기록, 누적 횟수를 모두 지울까요?\n되돌릴 수 없어요.')) run(api.command('reset'));
+    if (ask('감지 기록, 세탁 기록, 누적 횟수를 모두 지울까요?\n되돌릴 수 없어요.')) run(api.command('reset'));
   });
 
   // 체험 모드 버튼
@@ -864,7 +913,7 @@ async function init() {
   await pollStatus();
   await pollHistory();
   loadSettings();
-  goTab((location.hash || '#home').slice(1));
+  goTab(tabFromHash());
   setInterval(pollStatus, 1000);
   setInterval(pollHistory, 5000);
 }
